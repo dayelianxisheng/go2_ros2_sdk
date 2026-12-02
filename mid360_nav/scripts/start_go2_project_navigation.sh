@@ -76,7 +76,30 @@ docker run -d \
         kill ${pids} >/dev/null 2>&1 || true
       fi
     }
-    trap cleanup EXIT INT TERM
+    trap cleanup EXIT
+    trap "cleanup; exit 0" INT TERM
+
+    run_driver() {
+      # A failed WebRTC negotiation can leave a short-lived session on the
+      # robot. Retry with backoff; a successful driver remains running.
+      for attempt in 1 2 3; do
+        echo "WebRTC connection attempt ${attempt}/3" \
+          >> /work/logs/go2-project-driver.log
+        ros2 run go2_robot_sdk go2_driver_node --ros-args \
+          -p enable_video:=false -p decode_lidar:=false \
+          -r /tf:=/go2_project_driver_tf_ignored \
+          >> /work/logs/go2-project-driver.log 2>&1 || true
+        if (( attempt < 3 )); then
+          echo "WebRTC connection ended; retrying after 5 seconds" \
+            >> /work/logs/go2-project-driver.log
+          sleep 5
+        fi
+      done
+      return 1
+    }
+
+    run_driver &
+    driver_supervisor_pid=$!
 
     python3 /work/go2_sensor_time_bridge.py \
       > /work/logs/go2-project-time-bridge.log 2>&1 &
@@ -85,11 +108,6 @@ docker run -d \
       -p min_height:=-0.20 -p max_height:=1.50 \
       -p range_min:=0.45 -p range_max:=15.0 \
       > /work/logs/go2-project-laserscan.log 2>&1 &
-    ros2 run go2_robot_sdk go2_driver_node --ros-args \
-      -p enable_video:=true -p decode_lidar:=false \
-      -r /tf:=/go2_project_driver_tf_ignored \
-      > /work/logs/go2-project-driver.log 2>&1 &
-    driver_pid=$!
     ros2 run robot_state_publisher robot_state_publisher \
       /work/go2_navigation.urdf \
       > /work/logs/go2-project-robot-state-publisher.log 2>&1 &
@@ -108,13 +126,11 @@ docker run -d \
     sleep 6
     LIBGL_ALWAYS_SOFTWARE=1 rviz2 -d /work/go2_project.rviz \
       > /work/logs/go2-project-rviz.log 2>&1 &
-    # Keep the navigation container tied to the robot driver. RViz may be
-    # closed and restarted independently without stopping the whole stack.
-    wait "${driver_pid}"
+    wait "${driver_supervisor_pid}"
   '
 
 driver_ready=false
-for _ in $(seq 1 25); do
+for _ in $(seq 1 45); do
   if grep -q 'Robot 0 validated and ready' "${SUITE_DIR}/logs/go2-project-driver.log"; then
     driver_ready=true
     break
@@ -122,14 +138,16 @@ for _ in $(seq 1 25); do
   if [[ "$(docker inspect -f '{{.State.Running}}' "${CONTAINER_NAME}" 2>/dev/null || true)" != "true" ]]; then
     echo "导航容器已退出；WebRTC 驱动日志：" >&2
     tail -n 30 "${SUITE_DIR}/logs/go2-project-driver.log" >&2
+    docker rm -f "${CONTAINER_NAME}" >/dev/null 2>&1 || true
     exit 3
   fi
   sleep 1
 done
 
 if [[ "${driver_ready}" != "true" ]]; then
-  echo "25 秒内未完成 Go2 WebRTC 验证，请检查网线、IP 和是否有其他客户端占用连接。" >&2
+  echo "45 秒内三次 Go2 WebRTC 连接均失败，请检查是否有其他客户端占用连接。" >&2
   tail -n 30 "${SUITE_DIR}/logs/go2-project-driver.log" >&2
+  docker rm -f "${CONTAINER_NAME}" >/dev/null 2>&1 || true
   exit 4
 fi
 

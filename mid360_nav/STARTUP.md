@@ -42,14 +42,14 @@ Go2 和雷达上电后执行：
 
 ```bash
 ./go2.sh navigation
-./go2.sh status
 ```
 
 RViz 中按顺序操作：
 
 1. `2D Pose Estimate`：设定机器人实际位姿。
 2. 确认雷达扫描与地图墙体重合。
-3. `Nav2 Goal`：首次只发送 2—3 m 的空旷路线。
+3. 返回终端执行 `./go2.sh status`。
+4. `Nav2 Goal`：首次只发送 2—3 m 的空旷路线。
 
 使用其他地图：
 
