@@ -56,6 +56,7 @@ docker run -d \
   -v "${PROJECT_DIR}/go2_robot_sdk/config/twist_mux.yaml:/work/twist_mux.yaml:ro" \
   -v "${PROJECT_DIR}/go2_robot_sdk/config/single_robot_conf.rviz:/work/go2_project.rviz:ro" \
   -v "${SUITE_DIR}/config/go2_navigation.urdf:/work/go2_navigation.urdf:ro" \
+  -v "${SUITE_DIR}/config/go2_nav_with_local_clear.xml:/work/go2_nav_with_local_clear.xml:ro" \
   -v "${SUITE_DIR}/scripts/go2_sensor_time_bridge.py:/work/go2_sensor_time_bridge.py:ro" \
   -v "${SUITE_DIR}/scripts/go2_accumulated_scan.py:/work/go2_accumulated_scan.py:ro" \
   -v "${MAP_DIR}:/work/maps:ro" \
