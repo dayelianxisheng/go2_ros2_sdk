@@ -13,6 +13,11 @@ class IRobotController(ABC):
         pass
 
     @abstractmethod
+    def send_stop_command(self, robot_id: str) -> None:
+        """Stop robot motion through the sport-mode API."""
+        pass
+
+    @abstractmethod
     def send_stand_up_command(self, robot_id: str) -> None:
         """Send stand up command"""
         pass
@@ -25,4 +30,4 @@ class IRobotController(ABC):
     @abstractmethod
     def send_webrtc_request(self, robot_id: str, api_id: int, parameter: str, topic: str) -> None:
         """Send WebRTC request"""
-        pass 
+        pass

@@ -18,18 +18,27 @@ class RobotControlService:
 
     def __init__(self, controller: IRobotController):
         self.controller = controller
+        self._moving = {}
 
     def handle_cmd_vel(self, x: float, y: float, z: float, robot_id: str, obstacle_avoidance: bool = False) -> None:
         """Process movement command"""
         try:
-            if x != 0.0 or y != 0.0 or z != 0.0:
+            moving = round(x, 2) != 0.0 or round(y, 2) != 0.0 or round(z, 2) != 0.0
+            if moving:
                 _ = gen_mov_command(
-                    round(x, 2), 
-                    round(y, 2), 
-                    round(z, 2), 
+                    round(x, 2),
+                    round(y, 2),
+                    round(z, 2),
                     obstacle_avoidance
                 )
                 self.controller.send_movement_command(robot_id, x, y, z)
+                self._moving[robot_id] = True
+            elif self._moving.get(robot_id, False):
+                # Nav2 ends a command stream with zero Twist messages. Convert
+                # the first zero into Unitree's explicit StopMove command so
+                # the robot cannot keep executing the last non-zero command.
+                self.controller.send_stop_command(robot_id)
+                self._moving[robot_id] = False
         except Exception as e:
             logger.error(f"Error handling cmd_vel: {e}")
 
@@ -51,7 +60,7 @@ class RobotControlService:
                 if joy_buttons[1]:  # Stand down
                     self.controller.send_stand_down_command(robot_id)
                     logger.info(f"Stand down command sent to robot {robot_id}")
-                
+
                 elif joy_buttons[0]:  # Stand up
                     self.controller.send_stand_up_command(robot_id)
                     logger.info(f"Stand up command sent to robot {robot_id}")
@@ -63,11 +72,11 @@ class RobotControlService:
         """Set obstacle avoidance mode"""
         try:
             self.controller.send_webrtc_request(
-                robot_id, 
-                1004, 
+                robot_id,
+                1004,
                 {"is_remote_commands_from_api": enabled},
                 RTC_TOPIC['OBSTACLES_AVOID']
             )
             logger.info(f"Obstacle avoidance set to {enabled} for robot {robot_id}")
         except Exception as e:
-            logger.error(f"Error setting obstacle avoidance: {e}") 
+            logger.error(f"Error setting obstacle avoidance: {e}")

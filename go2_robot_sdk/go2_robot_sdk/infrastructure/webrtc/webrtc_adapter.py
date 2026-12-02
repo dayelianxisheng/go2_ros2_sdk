@@ -39,7 +39,7 @@ class WebRTCAdapter(IRobotDataReceiver, IRobotController):
         try:
             robot_idx = int(robot_id)
             robot_ip = self.config.robot_ip_list[robot_idx]
-            
+
             conn = Go2Connection(
                 robot_ip=robot_ip,
                 robot_num=robot_id,
@@ -50,13 +50,13 @@ class WebRTCAdapter(IRobotDataReceiver, IRobotController):
                 on_video_frame=self.on_video_frame_callback if self.config.enable_video else None,
                 decode_lidar=self.config.decode_lidar,
             )
-            
+
             self.connections[robot_id] = conn
             await conn.connect()
             await conn.disableTrafficSaving(True)
-            
+
             logger.info(f"Connected to robot {robot_id} at {robot_ip}")
-            
+
         except Exception as e:
             logger.error(f"Failed to connect to robot {robot_id}: {e}")
             raise
@@ -124,21 +124,28 @@ class WebRTCAdapter(IRobotDataReceiver, IRobotController):
         """Send movement command to robot"""
         try:
             command = gen_mov_command(
-                round(x, 2), 
-                round(y, 2), 
-                round(z, 2), 
+                round(x, 2),
+                round(y, 2),
+                round(z, 2),
                 self.config.obstacle_avoidance
             )
             self.send_command(robot_id, command)
         except Exception as e:
             logger.error(f"Error sending movement command: {e}")
 
+    def send_stop_command(self, robot_id: str) -> None:
+        """Send Unitree sport-mode StopMove (API 1003)."""
+        try:
+            self.send_command(robot_id, gen_command(ROBOT_CMD["StopMove"], ""))
+        except Exception as e:
+            logger.error(f"Error sending stop command: {e}")
+
     def send_stand_up_command(self, robot_id: str) -> None:
         """Send stand up command"""
         try:
             stand_up_cmd = gen_command(ROBOT_CMD["StandUp"])
             self.send_command(robot_id, stand_up_cmd)
-            
+
             move_cmd = gen_command(ROBOT_CMD['BalanceStand'])
             self.send_command(robot_id, move_cmd)
         except Exception as e:
@@ -156,8 +163,11 @@ class WebRTCAdapter(IRobotDataReceiver, IRobotController):
         """Send WebRTC request"""
         try:
             payload = gen_command(api_id, parameter, topic)
-            self.webrtc_msgs.put_nowait(payload)
-            logger.debug(f"WebRTC request queued for robot {robot_id}")
+            # Startup and runtime configuration requests are issued only after
+            # validation and should reach the robot without queueing delay.
+            # Use the same validated data channel as movement commands.
+            self.send_command(robot_id, payload)
+            logger.debug(f"WebRTC request sent to robot {robot_id}")
         except Exception as e:
             logger.error(f"Error sending WebRTC request: {e}")
 
@@ -180,10 +190,10 @@ class WebRTCAdapter(IRobotDataReceiver, IRobotController):
                 for topic in RTC_TOPIC.values():
                     self.connections[robot_id].data_channel.send(
                         json.dumps({"type": "subscribe", "topic": topic}))
-            
+
             if self.on_validated_callback:
                 self.on_validated_callback(robot_id)
-                
+
         except Exception as e:
             logger.error(f"Error in validated callback: {e}")
 
@@ -195,6 +205,6 @@ class WebRTCAdapter(IRobotDataReceiver, IRobotController):
                 # Фактическая обработка будет в RobotDataService
                 robot_data = RobotData(robot_id=robot_id, timestamp=0.0)
                 self.data_callback(msg, robot_id)  # Передаем сырые данные для обработки
-                
+
         except Exception as e:
-            logger.error(f"Error processing data channel message: {e}") 
+            logger.error(f"Error processing data channel message: {e}")

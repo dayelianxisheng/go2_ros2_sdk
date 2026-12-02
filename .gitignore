@@ -7,3 +7,7 @@ __pycache__
 .DS_Store
 go2_robot_sdk/.coverage
 go2_robot_sdk/coverage.xml
+/mid360_nav/logs/*
+!/mid360_nav/logs/.gitkeep
+/mid360_nav/maps/*
+!/mid360_nav/maps/.gitkeep

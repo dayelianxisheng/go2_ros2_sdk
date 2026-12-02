@@ -1,0 +1,30 @@
+ARG BASE_IMAGE=go2-edu-dev:prepared
+FROM ${BASE_IMAGE}
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3-pip \
+    ros-humble-joy \
+    ros-humble-teleop-twist-joy \
+    ros-humble-twist-mux \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN python3 -m pip install --no-cache-dir \
+    aiortc==1.9.0 \
+    paho-mqtt \
+    pydub \
+    pycryptodome \
+    python-dotenv \
+    requests \
+    wasmtime
+
+WORKDIR /go2_project_ws
+COPY go2_interfaces src/go2_interfaces
+COPY go2_robot_sdk src/go2_robot_sdk
+
+RUN . /opt/ros/humble/setup.sh && \
+    colcon build --symlink-install \
+      --packages-select go2_interfaces go2_robot_sdk
+
+RUN echo 'source /go2_project_ws/install/setup.bash' >> /root/.bashrc

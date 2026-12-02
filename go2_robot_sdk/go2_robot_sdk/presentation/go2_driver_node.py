@@ -37,15 +37,15 @@ class Go2DriverNode(Node):
     def __init__(self, event_loop=None):
         super().__init__('go2_driver_node')  # Clean architecture main driver
         self.event_loop = event_loop
-        
+
         # Configuration initialization
         self.config = self._setup_configuration()
-        
+
         # Infrastructure initialization
         self.publishers_dict = self._setup_publishers()
         self.broadcaster = TransformBroadcaster(self, qos=QoSProfile(depth=10))
         self.bridge = CvBridge()
-        
+
         # Architecture layers initialization
         self.ros2_publisher = ROS2Publisher(
             node=self,
@@ -53,24 +53,24 @@ class Go2DriverNode(Node):
             publishers=self.publishers_dict,
             broadcaster=self.broadcaster
         )
-        
+
         self.robot_data_service = RobotDataService(self.ros2_publisher)
-        
+
         self.webrtc_adapter = WebRTCAdapter(
             config=self.config,
             on_validated_callback=self._on_robot_validated,
             on_video_frame_callback=self._on_video_frame if self.config.enable_video else None,
             event_loop=self.event_loop
         )
-        
+
         self.robot_control_service = RobotControlService(self.webrtc_adapter)
-        
+
         # Set callback for data
         self.webrtc_adapter.set_data_callback(self._on_robot_data_received)
-        
+
         # Subscribers initialization
         self._setup_subscribers()
-        
+
         # State
         self.joy_state = Joy()
 
@@ -142,7 +142,7 @@ class Go2DriverNode(Node):
         }
 
         num_robots = len(self.config.robot_ip_list)
-        
+
         for i in range(num_robots):
             # Define topics depending on connection mode
             if self.config.conn_mode == 'single':
@@ -201,7 +201,7 @@ class Go2DriverNode(Node):
 
         # Command subscribers
         num_robots = len(self.config.robot_ip_list)
-        
+
         if self.config.conn_mode == 'single':
             self.create_subscription(
                 Twist, 'cmd_vel_out',
@@ -242,7 +242,7 @@ class Go2DriverNode(Node):
                 if p.name == 'obstacle_avoidance':
                     self.get_logger().info(f'New obstacle_avoidance value: {p.value}')
                     self.config.obstacle_avoidance = p.value
-                    
+
                     try:
                         self.robot_control_service.set_obstacle_avoidance(p.value, "0")
                     except Exception as e:
@@ -250,7 +250,7 @@ class Go2DriverNode(Node):
                         result.successful = False
                         result.reason = str(e)
                         break
-                    
+
                     result.successful = True
                     result.reason = 'Updated obstacle_avoidance'
                     break
@@ -258,13 +258,13 @@ class Go2DriverNode(Node):
             self.get_logger().error(f"Error setting parameters: {e}")
             result.successful = False
             result.reason = str(e)
-            
+
         return result
 
     def _on_cmd_vel(self, msg: Twist, robot_id: str) -> None:
         """Callback for movement commands"""
         self.robot_control_service.handle_cmd_vel(
-            msg.linear.x, msg.linear.y, msg.angular.z, 
+            msg.linear.x, msg.linear.y, msg.angular.z,
             robot_id, self.config.obstacle_avoidance
         )
 
@@ -281,6 +281,12 @@ class Go2DriverNode(Node):
     def _on_robot_validated(self, robot_id: str) -> None:
         """Callback after robot validation"""
         self.get_logger().info(f"Robot {robot_id} validated and ready")
+        # Navigation uses the external MID-360 and Nav2 costmaps, so keep the
+        # robot's separate built-in avoidance controller disabled. This also
+        # makes the configured obstacle_avoidance parameter take effect at
+        # startup instead of only after a runtime parameter change.
+        self.robot_control_service.set_obstacle_avoidance(
+            self.config.obstacle_avoidance, robot_id)
 
     def _on_robot_data_received(self, msg: Dict[str, Any], robot_id: str) -> None:
         """Callback for receiving data from robot"""
@@ -355,9 +361,9 @@ class Go2DriverNode(Node):
 
                 # Process WebRTC commands
                 self.webrtc_adapter.process_webrtc_commands(robot_id)
-                
+
                 await asyncio.sleep(0.1)
-                
+
             except Exception as e:
                 self.get_logger().error(f"Error in control loop for robot {robot_id}: {e}")
-                raise 
+                raise
