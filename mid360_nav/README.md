@@ -1,5 +1,18 @@
 # Go2 EDU + Livox MID-360 mapping and navigation
 
+For daily operation, use the repository entry point and the short field
+procedure in [`STARTUP.md`](STARTUP.md):
+
+```bash
+cd /home/zq/Documents/ChatGPT/机器人/go2_ws/src/go2_ros2_sdk
+./go2.sh doctor
+./go2.sh mapping       # or: ./go2.sh navigation
+./go2.sh status
+./go2.sh stop
+```
+
+The commands below document the underlying scripts and configuration.
+
 This directory contains the real-robot mapping and navigation setup validated on
 a Unitree Go2 EDU fitted with a Livox MID-360. It keeps the repository's WebRTC
 driver for motion control and uses the robot's Ethernet DDS topics for LiDAR and
