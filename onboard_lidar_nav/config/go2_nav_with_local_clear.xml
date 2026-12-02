@@ -1,0 +1,28 @@
+<!--
+  Replan only when the path becomes invalid. If path tracking stops making
+  progress, clear stale local obstacle observations and retry once. This tree
+  deliberately excludes Spin and BackUp recovery motions on the real Go2.
+-->
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <PipelineSequence name="NavigateWithReplanning">
+      <RateController hz="1.0">
+        <Fallback name="ComputePathWhenRequired">
+          <ReactiveSequence name="KeepValidPath">
+            <Inverter>
+              <GlobalUpdatedGoal/>
+            </Inverter>
+            <IsPathValid path="{path}"/>
+          </ReactiveSequence>
+          <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
+        </Fallback>
+      </RateController>
+      <RecoveryNode number_of_retries="1" name="FollowPathWithLocalClear">
+        <FollowPath path="{path}" controller_id="FollowPath"/>
+        <ClearEntireCostmap
+          name="ClearStaleLocalCostmap"
+          service_name="local_costmap/clear_entirely_local_costmap"/>
+      </RecoveryNode>
+    </PipelineSequence>
+  </BehaviorTree>
+</root>

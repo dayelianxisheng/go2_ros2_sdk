@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restamp Go2 LiDAR clouds and odometry at receipt time, and publish odom TF.
+"""Restamp MID-360 clouds and Go2 odometry, and publish odom TF.
 
 The Go2 EDU sensor computer can boot without the workstation's wall-clock time.
 The cloud and odometry are mutually synchronized, but their stamps may be minutes
@@ -29,10 +29,7 @@ class Go2SensorTimeBridge(Node):
             durability=DurabilityPolicy.VOLATILE,
         )
         self._cloud_pub = self.create_publisher(
-            PointCloud2, '/go2/utlidar/cloud', qos
-        )
-        self._cloud_base_pub = self.create_publisher(
-            PointCloud2, '/go2/utlidar/cloud_base', qos
+            PointCloud2, '/go2/livox/lidar', qos
         )
         self._odom_pub = self.create_publisher(
             Odometry, '/go2/utlidar/robot_odom', qos
@@ -40,13 +37,10 @@ class Go2SensorTimeBridge(Node):
         self._tf = TransformBroadcaster(self)
         self._reported_offset = False
         self._odom_origin = None
-        self.create_subscription(PointCloud2, '/utlidar/cloud', self._on_cloud, qos)
-        self.create_subscription(
-            PointCloud2, '/utlidar/cloud_base', self._on_cloud_base, qos
-        )
+        self.create_subscription(PointCloud2, '/livox/lidar', self._on_cloud, qos)
         self.create_subscription(Odometry, '/utlidar/robot_odom', self._on_odom, qos)
         self.get_logger().info(
-            'Restamping LiDAR clouds and odometry at local receipt time'
+            'Restamping MID-360 clouds and Go2 odometry at local receipt time'
         )
 
     def _on_cloud(self, msg: PointCloud2) -> None:
@@ -60,10 +54,6 @@ class Go2SensorTimeBridge(Node):
             self._reported_offset = True
         msg.header.stamp = now.to_msg()
         self._cloud_pub.publish(msg)
-
-    def _on_cloud_base(self, msg: PointCloud2) -> None:
-        msg.header.stamp = self.get_clock().now().to_msg()
-        self._cloud_base_pub.publish(msg)
 
     def _on_odom(self, msg: Odometry) -> None:
         position = msg.pose.pose.position

@@ -281,7 +281,7 @@ class Go2DriverNode(Node):
     def _on_robot_validated(self, robot_id: str) -> None:
         """Callback after robot validation"""
         self.get_logger().info(f"Robot {robot_id} validated and ready")
-        # Navigation uses the external MID-360 and Nav2 costmaps, so keep the
+        # Navigation uses the external Nav2 costmaps, so keep the
         # robot's separate built-in avoidance controller disabled. This also
         # makes the configured obstacle_avoidance parameter take effect at
         # startup instead of only after a runtime parameter change.

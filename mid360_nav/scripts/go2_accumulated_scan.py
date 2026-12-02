@@ -32,6 +32,20 @@ def quaternion_to_rotation(x: float, y: float, z: float, w: float) -> np.ndarray
     )
 
 
+def euler_to_rotation(roll: float, pitch: float, yaw: float) -> np.ndarray:
+    cr, sr = math.cos(roll), math.sin(roll)
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    cy, sy = math.cos(yaw), math.sin(yaw)
+    return np.array(
+        [
+            [cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+            [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
+            [-sp, cp * sr, cp * cr],
+        ],
+        dtype=np.float64,
+    )
+
+
 class AccumulatedScan(Node):
     def __init__(self) -> None:
         super().__init__('go2_accumulated_scan')
@@ -41,6 +55,14 @@ class AccumulatedScan(Node):
         self.declare_parameter('range_min', 0.45)
         self.declare_parameter('range_max', 15.0)
         self.declare_parameter('angle_increment', math.radians(0.5))
+        self.declare_parameter('cloud_topic', '/go2/livox/lidar')
+        self.declare_parameter('odom_topic', '/go2/utlidar/robot_odom')
+        self.declare_parameter('sensor_x', 0.12)
+        self.declare_parameter('sensor_y', 0.0)
+        self.declare_parameter('sensor_z', 0.34)
+        self.declare_parameter('sensor_roll', 0.0)
+        self.declare_parameter('sensor_pitch', 0.0)
+        self.declare_parameter('sensor_yaw', 0.0)
 
         self.window_s = float(self.get_parameter('accumulation_time').value)
         self.min_height = float(self.get_parameter('min_height').value)
@@ -51,6 +73,21 @@ class AccumulatedScan(Node):
         self.angle_increment = float(self.get_parameter('angle_increment').value)
         self.bin_count = int(round(2.0 * math.pi / self.angle_increment))
         self.angle_max = self.angle_min + (self.bin_count - 1) * self.angle_increment
+        self.cloud_topic = str(self.get_parameter('cloud_topic').value)
+        self.odom_topic = str(self.get_parameter('odom_topic').value)
+        self.sensor_translation = np.array(
+            [
+                self.get_parameter('sensor_x').value,
+                self.get_parameter('sensor_y').value,
+                self.get_parameter('sensor_z').value,
+            ],
+            dtype=np.float64,
+        )
+        self.sensor_rotation = euler_to_rotation(
+            float(self.get_parameter('sensor_roll').value),
+            float(self.get_parameter('sensor_pitch').value),
+            float(self.get_parameter('sensor_yaw').value),
+        )
 
         self.pose: Optional[Pose3D] = None
         self.frames: Deque[Tuple[int, np.ndarray, Pose3D]] = deque()
@@ -58,14 +95,17 @@ class AccumulatedScan(Node):
 
         self.publisher = self.create_publisher(LaserScan, '/scan', qos_profile_sensor_data)
         self.create_subscription(
-            Odometry, '/go2/utlidar/robot_odom', self._on_odom, qos_profile_sensor_data
+            Odometry, self.odom_topic, self._on_odom, qos_profile_sensor_data
         )
         self.create_subscription(
-            PointCloud2, '/go2/utlidar/cloud_base', self._on_cloud, qos_profile_sensor_data
+            PointCloud2, self.cloud_topic, self._on_cloud, qos_profile_sensor_data
         )
         self.get_logger().info(
             f'accumulating {self.window_s:.2f}s of cloud data into '
             f'{self.bin_count} scan bins, range {self.range_min:.2f}-{self.range_max:.1f}m'
+        )
+        self.get_logger().info(
+            f'cloud={self.cloud_topic}, sensor xyz={self.sensor_translation.tolist()}'
         )
 
     def _on_odom(self, msg: Odometry) -> None:
@@ -96,6 +136,13 @@ class AccumulatedScan(Node):
         points = points[finite]
         if points.size == 0:
             return
+
+        # MID-360 sensor frame -> Go2 base_link. Parameters remain explicit so
+        # a measured mount calibration can replace the initial tape-measure values.
+        points = (
+            points.astype(np.float64) @ self.sensor_rotation.T
+            + self.sensor_translation
+        ).astype(np.float32)
 
         stamp_ns = msg.header.stamp.sec * 1_000_000_000 + msg.header.stamp.nanosec
         current_pose = self.pose

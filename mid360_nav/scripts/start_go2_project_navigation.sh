@@ -10,6 +10,14 @@ ROBOT_IP_VALUE="${ROBOT_IP:-192.168.123.161}"
 IMAGE_NAME="${GO2_NAV_IMAGE:-go2-project-nav:local}"
 DISPLAY_VALUE="${DISPLAY:-:0}"
 XAUTH_FILE="${XAUTHORITY:-${HOME}/.Xauthority}"
+MID360_X="${MID360_X:-0.12}"
+MID360_Y="${MID360_Y:-0.0}"
+MID360_Z="${MID360_Z:-0.34}"
+MID360_ROLL="${MID360_ROLL:-0.0}"
+MID360_PITCH="${MID360_PITCH:-0.0}"
+MID360_YAW="${MID360_YAW:-0.0}"
+
+"${SCRIPT_DIR}/remote_mid360_driver.sh" start
 
 if [[ -z "${MAP_ARG}" ]]; then
   echo "用法：$0 /path/to/map.yaml" >&2
@@ -49,6 +57,8 @@ docker run -d \
   -e ROBOT_IP="${ROBOT_IP_VALUE}" \
   -e CONN_TYPE=webrtc \
   -e MAP_BASENAME="${MAP_BASENAME}" \
+  -e MID360_X="${MID360_X}" -e MID360_Y="${MID360_Y}" -e MID360_Z="${MID360_Z}" \
+  -e MID360_ROLL="${MID360_ROLL}" -e MID360_PITCH="${MID360_PITCH}" -e MID360_YAW="${MID360_YAW}" \
   -v "${XAUTH_FILE}:/tmp/Xauthority:ro" \
   -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
   -v "${SUITE_DIR}/config/cyclonedds.xml:/work/cyclonedds.xml:ro" \
@@ -104,10 +114,17 @@ docker run -d \
 
     python3 /work/go2_sensor_time_bridge.py \
       > /work/logs/go2-project-time-bridge.log 2>&1 &
+    ros2 run tf2_ros static_transform_publisher \
+      --x "${MID360_X}" --y "${MID360_Y}" --z "${MID360_Z}" \
+      --roll "${MID360_ROLL}" --pitch "${MID360_PITCH}" --yaw "${MID360_YAW}" \
+      --frame-id base_link --child-frame-id livox_frame \
+      > /work/logs/go2-project-lidar-tf.log 2>&1 &
     python3 /work/go2_accumulated_scan.py --ros-args \
-      -p accumulation_time:=0.8 \
-      -p min_height:=-0.20 -p max_height:=1.50 \
-      -p range_min:=0.45 -p range_max:=15.0 \
+      -p accumulation_time:=0.3 \
+      -p min_height:=0.05 -p max_height:=1.50 \
+      -p range_min:=0.30 -p range_max:=20.0 \
+      -p sensor_x:="${MID360_X}" -p sensor_y:="${MID360_Y}" -p sensor_z:="${MID360_Z}" \
+      -p sensor_roll:="${MID360_ROLL}" -p sensor_pitch:="${MID360_PITCH}" -p sensor_yaw:="${MID360_YAW}" \
       > /work/logs/go2-project-laserscan.log 2>&1 &
     ros2 run robot_state_publisher robot_state_publisher \
       /work/go2_navigation.urdf \

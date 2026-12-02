@@ -11,3 +11,7 @@ go2_robot_sdk/coverage.xml
 !/mid360_nav/logs/.gitkeep
 /mid360_nav/maps/*
 !/mid360_nav/maps/.gitkeep
+/onboard_lidar_nav/logs/*
+!/onboard_lidar_nav/logs/.gitkeep
+/onboard_lidar_nav/maps/*
+!/onboard_lidar_nav/maps/.gitkeep

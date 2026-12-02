@@ -2,13 +2,21 @@
 
 # Welcome to the Unitree Go2 ROS2 SDK Project!
 
-## Go2 EDU + MID-360 real-robot setup
+## Go2 EDU real-robot mapping and navigation
 
-This fork includes a tested mapping and navigation setup for a Unitree Go2 EDU
-with a Livox MID-360. It adds timestamp-corrected DDS sensor input,
+This fork includes a tested mapping and navigation setup for the Unitree Go2
+built-in LiDAR. It adds timestamp-corrected DDS sensor input,
 odometry-compensated LaserScan generation, SLAM Toolbox mapping, Nav2/AMCL
 navigation, explicit Sport API stopping, Docker deployment scripts, and a
-navigation-safe TF model. See [mid360_nav/README.md](mid360_nav/README.md).
+navigation-safe TF model. See
+[onboard_lidar_nav/README.md](onboard_lidar_nav/README.md).
+
+The add-on Livox MID-360 is a separate device at `192.168.123.20`. Its official
+driver runs on the Go2 expansion computer at `192.168.123.18` and publishes
+`/livox/lidar` and `/livox/imu`. The `mid360_nav/` profile starts that driver,
+restamps and transforms the real Livox point cloud, and connects it to the same
+SLAM/Nav2 stack. Use `./go2.sh mid360 ...` explicitly for this sensor. The
+default `./go2.sh ...` commands use the built-in Go2 LiDAR.
 
 > [!IMPORTANT]  
 > I hadn’t updated this repository in a long time, and a lot of changes accumulated, making the project somewhat messy. I’ve finally found time to refactor everything using Clean Architecture principles. Previously, the LiDAR stream ran at around 2 Hz; it now updates at 7 Hz. However, joint states still arrive at 1 Hz, so you may notice some URDF update lag—that’s expected with the new firmware (v1.1.7). We’ll need to find a workaround for that.

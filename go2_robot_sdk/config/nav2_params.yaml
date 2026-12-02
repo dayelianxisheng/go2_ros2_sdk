@@ -39,7 +39,7 @@ amcl:
     z_short: 0.05
     scan_topic: scan
     # Publish an initial map->odom estimate at startup so RViz can immediately
-    # render the robot model and MID-360 data in the fixed map frame. The user
+    # render the robot model and LiDAR data in the fixed map frame. The user
     # may then correct this estimate once with RViz's 2D Pose Estimate tool.
     set_initial_pose: true
     always_reset_initial_pose: false
@@ -58,7 +58,7 @@ bt_navigator:
     odom_topic: /go2/utlidar/robot_odom
     bt_loop_duration: 10
     default_server_timeout: 20
-    # Retry once after clearing stale local MID-360 obstacle observations.
+    # Retry once after clearing stale local obstacle observations.
     # The custom tree has no Spin or BackUp recovery motions.
     default_nav_to_pose_bt_xml: /work/go2_nav_with_local_clear.xml
     # 'default_nav_through_poses_bt_xml' and 'default_nav_to_pose_bt_xml' are use defaults:
